@@ -9,6 +9,10 @@ MAX_TERMS = 8
 MAX_DICE = 100
 MAX_TIMES = 10
 STAT_FORMULA = "4d6dl1"
+STAT_COUNT = 6
+MIN_STAT_TOTAL = STAT_COUNT * 3
+MAX_STAT_TOTAL = STAT_COUNT * 18
+MAX_STAT_TRIES = 1_000
 
 # Signs are parsed separately, so spaces never join adjacent numbers.
 _DICE = re.compile(
@@ -118,4 +122,30 @@ def roll(expression: str, times: int = 1) -> list[Roll]:
 
 def character_stats() -> list[Roll]:
     """Return six unassigned scores in rolled order."""
-    return roll(STAT_FORMULA, times=6)
+    return roll(STAT_FORMULA, times=STAT_COUNT)
+
+
+def reroll_character_stats(
+    *, higher_than: int | None = None, lower_than: int | None = None
+) -> tuple[list[Roll], int]:
+    """Return the first qualifying set of scores and the number of sets rolled."""
+    if higher_than is not None and lower_than is not None:
+        raise DiceError("Choose either `higher_than` or `lower_than`.")
+    if higher_than is not None and higher_than >= MAX_STAT_TOTAL:
+        raise DiceError(f"The highest possible stat total is {MAX_STAT_TOTAL}.")
+    if lower_than is not None and lower_than <= MIN_STAT_TOTAL:
+        raise DiceError(f"The lowest possible stat total is {MIN_STAT_TOTAL}.")
+
+    for tries in range(1, MAX_STAT_TRIES + 1):
+        results = character_stats()
+        total = sum(result.total for result in results)
+        if higher_than is not None and total <= higher_than:
+            continue
+        if lower_than is not None and total >= lower_than:
+            continue
+        return results, tries
+
+    raise DiceError(
+        f"No stat total met your target in {MAX_STAT_TRIES:,} tries. "
+        "Try a less restrictive target."
+    )

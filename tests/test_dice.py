@@ -54,9 +54,40 @@ class RollingTests(unittest.TestCase):
             text = messages.stats_text()
         self.assertIn("18 / 15 / 12 / 9 / 6 / 3", text)
         self.assertIn("Total 63", text)
+        self.assertIn("Tries 1", text)
         self.assertIn("1. **3** (-4)", text)
         self.assertIn("6. **18** (+4)", text)
         self.assertEqual(text.count("~~"), 12)
+
+    def test_stats_reroll_whole_sets_until_total_strictly_meets_target(self):
+        for option, first, last in [("higher_than", 2, 4), ("lower_than", 4, 2)]:
+            rolls = [first] * 24 + [3] * 24 + [last] * 24
+            with self.subTest(option=option), faces(*rolls) as draw:
+                results, tries = dice.reroll_character_stats(**{option: 54})
+                self.assertEqual(tries, 3)
+                self.assertEqual(draw.call_count, 72)
+                self.assertEqual([result.total for result in results], [3 * last] * 6)
+
+    def test_stats_reroll_rejects_invalid_filters_before_rolling(self):
+        invalid_filters = [
+            {"higher_than": 108},
+            {"lower_than": 18},
+            {"higher_than": 70, "lower_than": 90},
+        ]
+        with patch("dice.randbelow") as draw:
+            for filters in invalid_filters:
+                with self.subTest(filters=filters), self.assertRaises(dice.DiceError):
+                    dice.reroll_character_stats(**filters)
+            draw.assert_not_called()
+
+    def test_stats_reroll_reports_attempts_if_it_reaches_the_limit(self):
+        with (
+            patch("dice.MAX_STAT_TRIES", 2),
+            faces(*([3] * 48)) as draw,
+            self.assertRaisesRegex(dice.DiceError, "in 2 tries"),
+        ):
+            dice.reroll_character_stats(higher_than=54)
+        self.assertEqual(draw.call_count, 48)
 
     def test_repeats_roll_fresh_dice(self):
         with faces(1, 2, 5, 6):

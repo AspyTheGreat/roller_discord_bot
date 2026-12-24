@@ -1,0 +1,11 @@
+.env
+.env.*
+.venv/
+venv/
+__pycache__/
+*.pyc
+tests/
+.ruff_cache/
+bot.py
+register.py
+requirements-local.txt

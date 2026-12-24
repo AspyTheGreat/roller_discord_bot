@@ -1,65 +1,67 @@
-# Discord dice roller
+# Discord dice roller on Vercel
 
-Seven slash commands for one Discord server. The bot uses Python and discord.py. It connects to Discord over the Gateway, so you can run it from your PC without a public web server. Each result identifies the player, shows the dice and crosses out discarded values.
+Run the seven slash commands on Vercel Hobby for a personal server. Discord sends a signed request for each command. The app calculates the roll and returns it directly. Players can use it with your PC switched off. No database, custom domain or scheduled pings are needed.
 
-## 1. Set up the project
+This is a complete version of the project. It includes the original local Gateway option. **If your server already has the current command options, skip registration and go straight to step 2.** Run registration again to add the `/stats` filters to an existing installation. Keep the existing Discord application and server.
 
-Extract the ZIP directly into your empty repository. You should see `bot.py` and `requirements.txt` at the root. Use Python 3.12, 3.13 or 3.14. The offline tests work before you have a Discord account or bot token.
+## 1. First installation only
 
-On Windows, open PowerShell in the repo. These commands work without activating a script.
+1. In the [Discord Developer Portal](https://discord.com/developers/applications), create an application for your dice roller. Under **Installation**, enable **Guild Install** and select **Discord Provided Link**. Set the scopes to `applications.commands` and `bot`. Select **View Channels** and **Send Messages**. Leave privileged intents off.
+2. Open the install link and authorize the app on the server you manage.
+3. In the Discord desktop app, enable **User Settings > Advanced > Developer Mode**. Right-click the server icon and choose **Copy Server ID**. This number is the guild ID.
+4. Extract this project to your repo. Open PowerShell in the directory containing `app.py`. Use Python 3.12 or 3.14 for these steps.
 
 ```powershell
 py -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements-local.txt
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 notepad .env
 ```
 
-On macOS or Linux, use the following commands and open `.env` in your editor.
-
-```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m unittest discover -s tests -v
-test -f .env || cp .env.example .env
-```
-
-### Optional Codex setup prompt
-
-If you want Codex to do the setup, paste this into Codex after extracting the ZIP.
-
-> Read AGENTS.md and README.md. Set up a local Python virtual environment in .venv, install requirements.txt, and run all the offline tests. Fix any setup problems and rerun the tests. Check that Git ignores .env without looking at its contents. If .env is missing, copy .env.example to .env. Leave bot startup to me. Tell me which commands to run next on Windows.
-
-## 2. Create and invite the bot
-
-1. Open the [Discord Developer Portal](https://discord.com/developers/applications). Select **New Application**. Give the bot a name, for example **NAT1 Dice**. Use a dedicated app because startup sync replaces this app's command list for the selected server.
-2. Open **Installation**. Enable **Guild Install** and select **Discord Provided Link**. In **Default Install Settings** under **Guild Install**, add the scopes `bot` and `applications.commands`. Select **View Channels** and **Send Messages**. Save your changes. You can restrict access to your dice channel with channel permissions.
-3. Open the **Install Link**, select **Add to Server**, choose your server and authorize it. The person installing it needs the **Manage Server** permission.
-4. Keep **Interactions Endpoint URL** empty. Leave privileged intents off. The bot has no need for Administrator, Message Content, or member access.
-5. Open **Bot** and use **Reset Token** to generate the new bot's token. Paste it directly into your local `.env` after `DISCORD_TOKEN=`. Never share it in chat, with Codex, in screenshots or in Git. If it leaks, reset the token and update your local copy.
-6. In the Discord desktop app, go to **User Settings > Advanced** and enable **Developer Mode**. Right-click your server icon and choose **Copy Server ID**. Paste that number after `DISCORD_GUILD_ID=`. Save the file.
-
-Your `.env` should follow this pattern. Replace both placeholders. Use the server ID from Discord and the raw token from the Bot page.
-
-```dotenv
-DISCORD_TOKEN=your_bot_token_here
-DISCORD_GUILD_ID=your_numeric_server_id_here
-```
-
-## 3. Start the bot
-
-From your repo on Windows, run
+5. In the local `.env` file, set `DISCORD_GUILD_ID` to your server ID. Set `DISCORD_TOKEN` to your bot token. A new bot can generate one with **Bot > Reset Token**. Keep the token private and out of Git, chat and Vercel.
+6. Register the commands from PowerShell. This sync replaces the command list for this one application in this one server. Use a dedicated dice application. Other apps are unaffected.
 
 ```powershell
-.\.venv\Scripts\python.exe bot.py
+.\.venv\Scripts\python.exe register.py
 ```
 
-On macOS or Linux, run `.venv/bin/python bot.py`. Wait for **Synced 7 commands** and **Ready**. Open the server and type `/help`. Select this bot's command from Discord's list. Choose the named fields in Discord's slash command menu. You can enter any valid dice expression, even one missing from the suggestions.
+Wait for **Synced 7 commands**. The script exits on its own. Rerun it only if you change the slash command names, descriptions, choices or options. A Discord library warning about an endpoint URL is expected after switching to HTTP delivery.
 
-Keep the process running while you play. Press Ctrl+C to stop. For continuous uptime, run one copy on an always-on machine or background worker using `python bot.py` after installing the requirements. Configure the two environment variables in the host's secret settings. A sleeping PC disconnects the bot.
+## 2. Deploy on Vercel
 
-## 4. Try a few rolls
+1. Use this ZIP as your repo's contents. If you customized the previous code, extract to a separate directory and merge changes with Codex. Retain your existing local `.env` and `.git` directory. Verify `git check-ignore .env` prints `.env` and that `git ls-files .env` prints nothing.
+2. Push the source files to a personal Git repository. Open [Vercel New Project](https://vercel.com/new) on your Hobby account and import that repository.
+3. Set the root directory to the folder containing `app.py` and `requirements.txt`. Use the **Flask** preset. Leave build command and output directory at their defaults.
+4. Add these two environment variables for **Production** before deploying.
+
+| Variable | Value |
+| --- | --- |
+| `DISCORD_PUBLIC_KEY` | Your application's **General Information > Public Key** in the Discord Developer Portal. Copy the 64 hex characters. |
+| `DISCORD_GUILD_ID` | Your numeric Discord server ID from **Copy Server ID**. |
+
+5. Deploy. Open the stable **Production** domain, for example `https://your-project.vercel.app/`. The response should contain `"status":"ready"`. This checks configuration shape only. Discord verifies the actual key in step 3. The endpoint must be publicly reachable without a Vercel login.
+6. If you change a Vercel environment variable, redeploy before testing again.
+
+The hosted code uses `requirements.txt`. Local tests and registration use `requirements-local.txt`. The web app does not need your bot token or client secret.
+
+## 3. Switch Discord to the hosted endpoint
+
+1. Stop any local `bot.py` process with Ctrl+C.
+2. Open **General Information** for the same application in the [Discord Developer Portal](https://discord.com/developers/applications).
+3. In **Interactions Endpoint URL**, enter your actual production domain with `/api/discord` appended. For example, `https://your-project.vercel.app/api/discord`. Save changes. Discord sends a signed validation ping. Use the exact path without a trailing slash.
+4. With the local bot stopped, try `/roll dice:d1`. Expect a result of **1**. Try `/stats` for six rows and `/roll dice:d101` for a private validation error. Try `/roll dice:d20 private:True` and check that only you can see it.
+
+This delivery method serves slash commands without maintaining a Gateway presence. The app can appear offline in Discord's member list. Test a command to check availability.
+
+### Troubleshooting and rollback
+
+- **Discord cannot verify the URL**. Open the production root in a private browser window. A login page means Discord cannot access the URL. A 503 means a required setting is missing or malformed. Verify the Public Key came from the same app, check for typos, redeploy and save the URL again. Visiting `/api/discord` with a browser sends a GET and normally gives 405. Only signed POST requests are accepted there.
+- **Commands missing**. Verify the server installation, the player's Use Application Commands permission and the server ID. Run the registration step once if the commands have never been created.
+- **Commands time out**. Discord expects an initial reply within three seconds. Check Vercel function logs for startup delays, errors and usage limits. Avoid logging interaction bodies or tokens.
+- **Return to local mode**. Clear the Interactions Endpoint URL in Discord, save, then run `.\.venv\Scripts\python.exe bot.py` with local dependencies and `.env` configured. Local mode needs your PC to remain on. Only one delivery method is active at a time.
+
+## Commands
 
 | Example | What happens |
 | --- | --- |
@@ -68,6 +70,8 @@ Keep the process running while you play. Press Ctrl+C to stop. For continuous up
 | `/roll dice:2d6+1d4-2 times:3 label:Damage` | Shows three independent totals and their dice. |
 | `/roll dice:4d6dl1` | Rolls one ability score. |
 | `/stats` | Rolls six unassigned scores. Shows the original rolls, modifiers, sorted scores and overall total. |
+| `/stats higher_than:75` | Rerolls all six scores until their total is greater than 75. |
+| `/stats lower_than:65` | Rerolls all six scores until their total is less than 65. |
 | `/check modifier:5 mode:advantage dc:15 label:Perception` | Keeps the higher d20, adds 5 once, and checks whether the total reaches 15. |
 | `/attack modifier:7 mode:disadvantage ac:16` | Keeps the lower d20, then resolves the attack. Use `/roll` separately for damage. |
 | `/initiative modifier:3 label:Goblin private:True` | Shows an individual initiative roll only to the caller. |
@@ -80,6 +84,8 @@ All roll commands default to public. Choose `private:True` to show the result on
 
 If a group rolls **6, 2, 2, 5**, the bot drops just one of the two lowest dice. The score is **13**, with an ability modifier of **+1**. Each of the six groups in `/stats` is independent.
 
+Choose one total filter per `/stats` request. The total ranges from 18 to 108, and a total equal to your target triggers another reroll. The result shows the number of full sets rolled, including the successful one. A request that reaches 1,000 tries without a match returns a private message.
+
 | Notation | Rule |
 | --- | --- |
 | `kh1` and `kl1` | Keep the highest or lowest die. For example, `2d20kh1` rolls with advantage. |
@@ -91,23 +97,14 @@ For checks, the total must meet or exceed the DC. For attacks, a kept natural 1 
 
 A request may contain up to 100 dice across all repeats, 10 repeats, eight terms and 100 characters. A keep or drop rule must leave at least one die. Additions and subtractions are supported. Multiplication and parentheses are outside this grammar.
 
-## First live test and troubleshooting
+## Working with Codex
 
-- Try `/roll dice:d1` and expect **1**. Then try `/stats` and look for six rows, each with a single crossed-out die.
-- Try `/roll dice:d101`. Only you should see a helpful error.
-- If commands are missing, check the startup log for the correct server ID. Verify the install scopes and the channel's **Use Application Commands** permission for players. Restart Discord after the bot has synced.
-- If Discord reports the app did not respond, confirm the process is still running, the PC is awake and the Interactions Endpoint URL is empty.
-- If login fails, check the token on the Bot page. Settings already present in the process environment take precedence over `.env`.
-
-## Extending the bot with Codex
-
-Here is an optional next task for a campaign with recurring attacks.
-
-> Add personal dice presets with /preset save, /preset roll, /preset list and /preset delete. Scope each preset to the current server and player. Use SQLite, keep the database out of Git and reuse the dice engine and private option. Validate formulas without rolling when saving. Add tests for invalid formulas, ownership, duplicate names and persistence. Update /help and README.md, then run all offline tests.
+> Read AGENTS.md and README.md. Set up a local virtual environment, install requirements-local.txt and run all offline tests. Review the Vercel file layout and Git exclusions. Preserve my local work. Leave credentials, publishing and Discord command registration to me.
 
 ## References
 
-- [Discord app creation and installation](https://docs.discord.com/developers/quick-start/getting-started)
-- [Discord server IDs](https://support.discord.com/hc/en-us/articles/206346498-Where-can-I-find-my-User-Server-Message-ID)
-- [Discord Gateway and HTTP interactions](https://docs.discord.com/developers/interactions/receiving-and-responding)
-- [discord.py application commands](https://discordpy.readthedocs.io/en/stable/interactions/api.html)
+- [Vercel Hobby allowances](https://vercel.com/docs/plans/hobby)
+- [Flask on Vercel](https://vercel.com/docs/frameworks/backend/flask)
+- [Receiving signed Discord interactions](https://docs.discord.com/developers/interactions/overview)
+- [Discord responses and time limits](https://docs.discord.com/developers/interactions/receiving-and-responding)
+- [Server command registration](https://docs.discord.com/developers/interactions/application-commands)

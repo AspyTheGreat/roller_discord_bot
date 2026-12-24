@@ -1,11 +1,9 @@
-# Working on the Discord dice roller
+# Discord dice roller
 
-This project serves one Discord server. Use Python 3.12 through 3.14 and the dependencies in `requirements.txt`. Keep the slash commands usable without privileged intents.
+Use Python 3.12 or 3.14. Install `requirements-local.txt` for local development and `requirements.txt` for Vercel. Run `python -m unittest discover -s tests -v` for the full offline suite and `python -m unittest tests.test_web tests.test_dice` for the deployed dependency set.
 
-- Keep dice parsing and randomness in `dice.py`, response formatting in `messages.py` and Discord callbacks in `bot.py`.
-- Never evaluate player input as Python. Validate all terms and the total dice budget before drawing any numbers.
-- Preserve the default `/stats` rule of six independent groups of four d6, dropping exactly one lowest die per group. Track tied dice by index.
-- Keep replies to invalid inputs private. Preserve the private flag and disable mentions in messages that include user input.
-- Keep tokens in local environment variables or `.env`. Never inspect, print, commit or request real credentials. Use `.env.example` for configuration documentation.
-- Run `python -m unittest discover -s tests -v` from the repo root in the virtual environment. On Windows use `.\.venv\Scripts\python.exe` directly. The tests mock Discord and need no network or token.
-- For new commands, update `/help`, the README and offline tests. Starting `bot.py` with live credentials syncs this application's server commands.
+- `app.py` is the Flask entry point on Vercel. Verify every interaction, including validation pings, using PyNaCl and the unmodified request body. Keep server filtering on commands and autocomplete. Never log raw interactions, private replies or tokens.
+- `bot.py` defines slash command metadata and supports local Gateway mode. `register.py` uses login to sync those definitions once. Running either script with live credentials replaces this app's commands in the configured server.
+- `messages.py` is shared by both delivery modes. Preserve private flags, disable mentions and keep input errors private. Update the help text, README and tests when changing commands.
+- `dice.py` contains the bounded dice grammar and randomness. Validate the full expression before rolling. Never run player input as code. For `/stats` roll six independent sets of four d6 and drop exactly one lowest die per set, including ties.
+- Keep `DISCORD_TOKEN` local. Use only `DISCORD_PUBLIC_KEY` and `DISCORD_GUILD_ID` for the Vercel endpoint. Keep `.env` out of version control. Never print, request or inspect live credentials.

@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import bot
+import messages
 
 
 class DiscordTests(unittest.IsolatedAsyncioTestCase):
@@ -41,12 +42,14 @@ class DiscordTests(unittest.IsolatedAsyncioTestCase):
             {"roll", "stats", "check", "attack", "initiative", "coin", "help"},
         )
         self.assertTrue(payloads["roll"]["options"][0]["autocomplete"])
+        stats_options = {option["name"] for option in payloads["stats"]["options"]}
+        self.assertEqual(stats_options, {"private", "higher_than", "lower_than"})
 
     async def test_autocomplete_examples_also_parse(self):
         examples = await bot.suggest_dice(self.interaction, "")
         self.assertLessEqual(len(examples), 25)
         for example in examples:
-            self.assertTrue(bot.roll_text(example.value))
+            self.assertTrue(messages.roll_text(example.value))
 
     async def test_default_d20_is_visible(self):
         with patch("dice.randbelow", return_value=9) as draw:
@@ -69,6 +72,18 @@ class DiscordTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("d100", text)
         self.assertTrue(options["ephemeral"])
 
+    async def test_filtered_stats_show_total_and_tries(self):
+        with patch("dice.randbelow", side_effect=[2] * 24 + [3] * 24):
+            text, options = await self.invoke("stats", higher_than=54, private=True)
+        self.assertIn("Total 72", text)
+        self.assertIn("Tries 2", text)
+        self.assertTrue(options["ephemeral"])
+
+    async def test_stats_reroll_errors_are_private(self):
+        text, options = await self.invoke("stats", higher_than=75, lower_than=85)
+        self.assertIn("Choose either", text)
+        self.assertTrue(options["ephemeral"])
+
     async def test_large_output_fits_one_message(self):
         with patch("dice.randbelow", return_value=99):
             text, _ = await self.invoke(
@@ -88,6 +103,8 @@ class DiscordTests(unittest.IsolatedAsyncioTestCase):
         text, options = await self.invoke("help")
         self.assertTrue(options["ephemeral"])
         self.assertIn("/stats", text)
+        self.assertIn("higher_than", text)
+        self.assertIn("lower_than", text)
 
 
 class SettingsTests(unittest.TestCase):

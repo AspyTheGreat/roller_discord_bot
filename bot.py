@@ -3,15 +3,14 @@
 import logging
 import os
 from pathlib import Path
-from secrets import choice
 from typing import Literal
 
 import discord
 from discord import app_commands
 from dotenv import load_dotenv
 
-from dice import MAX_LENGTH, MAX_TIMES, DiceError
-from messages import HELP, d20_text, roll_text, stats_text
+from dice import MAX_LENGTH, MAX_TIMES
+from messages import command_reply, suggestions
 
 logger = logging.getLogger(__name__)
 
@@ -20,36 +19,12 @@ Modifier = app_commands.Range[int, -999, 999]
 Target = app_commands.Range[int, 0, 999]
 Label = app_commands.Range[str, 1, 60]
 
-EXAMPLES = (
-    "d20",
-    "d4",
-    "d6",
-    "d8",
-    "d10",
-    "d12",
-    "d100",
-    "d1",
-    "d20+5",
-    "2d6+3",
-    "2d20kh1",
-    "2d20kl1",
-    "4d6dl1",
-    "8d6",
-)
 
-
-async def respond(
-    interaction: discord.Interaction, text: str, private: bool, label: str | None = None
-) -> None:
-    # A one-line code span keeps player labels separate from the result.
-    prefix = f"{interaction.user.mention} · "
-    if label:
-        clean = " ".join(label.split()).replace("`", "'")[:60]
-        if clean:
-            prefix += f"`{clean}` · "
+async def respond(interaction: discord.Interaction, command: str, **options) -> None:
+    reply = command_reply(interaction.user.mention, command, **options)
     await interaction.response.send_message(
-        prefix + text,
-        ephemeral=private,
+        reply.content,
+        ephemeral=reply.private,
         allowed_mentions=discord.AllowedMentions.none(),
     )
 
@@ -71,33 +46,40 @@ async def roll_command(
     label: Label | None = None,
     private: bool = False,
 ) -> None:
-    try:
-        text = roll_text(dice, times)
-    except DiceError as exc:
-        await interaction.response.send_message(str(exc), ephemeral=True)
-        return
-    await respond(interaction, text, private, label)
+    await respond(
+        interaction, "roll", dice=dice, times=times, private=private, label=label
+    )
 
 
 @roll_command.autocomplete("dice")
 async def suggest_dice(
     interaction: discord.Interaction, current: str
 ) -> list[app_commands.Choice[str]]:
-    prefix = current.strip().lower()
-    return [
-        app_commands.Choice(name=s, value=s) for s in EXAMPLES if s.startswith(prefix)
-    ]
+    return [app_commands.Choice(name=s, value=s) for s in suggestions(current)]
 
 
 @app_commands.command(
     name="stats",
     description="Roll six ability scores using 4d6 and drop one lowest die per score.",
 )
-@app_commands.describe(private="Show the result only to you")
+@app_commands.describe(
+    private="Show the result only to you",
+    higher_than="Reroll all six scores until their total is strictly greater than this",
+    lower_than="Reroll all six scores until their total is strictly less than this",
+)
 async def stats_command(
-    interaction: discord.Interaction, private: bool = False
+    interaction: discord.Interaction,
+    private: bool = False,
+    higher_than: int | None = None,
+    lower_than: int | None = None,
 ) -> None:
-    await respond(interaction, stats_text(), private)
+    await respond(
+        interaction,
+        "stats",
+        private=private,
+        higher_than=higher_than,
+        lower_than=lower_than,
+    )
 
 
 @app_commands.command(
@@ -118,7 +100,15 @@ async def check_command(
     label: Label | None = None,
     private: bool = False,
 ) -> None:
-    await respond(interaction, d20_text("Check", modifier, mode, dc), private, label)
+    await respond(
+        interaction,
+        "check",
+        modifier=modifier,
+        mode=mode,
+        dc=dc,
+        private=private,
+        label=label,
+    )
 
 
 @app_commands.command(
@@ -140,7 +130,15 @@ async def attack_command(
     label: Label | None = None,
     private: bool = False,
 ) -> None:
-    await respond(interaction, d20_text("Attack", modifier, mode, ac), private, label)
+    await respond(
+        interaction,
+        "attack",
+        modifier=modifier,
+        mode=mode,
+        ac=ac,
+        private=private,
+        label=label,
+    )
 
 
 @app_commands.command(
@@ -160,20 +158,27 @@ async def initiative_command(
     label: Label | None = None,
     private: bool = False,
 ) -> None:
-    await respond(interaction, d20_text("Initiative", modifier, mode), private, label)
+    await respond(
+        interaction,
+        "initiative",
+        modifier=modifier,
+        mode=mode,
+        private=private,
+        label=label,
+    )
 
 
 @app_commands.command(name="coin", description="Flip a coin.")
 @app_commands.describe(private="Show the result only to you")
 async def coin_command(interaction: discord.Interaction, private: bool = False) -> None:
-    await respond(interaction, f"**{choice(('Heads', 'Tails'))}**", private)
+    await respond(interaction, "coin", private=private)
 
 
 @app_commands.command(
     name="help", description="See dice examples and command options. Only you see this."
 )
 async def help_command(interaction: discord.Interaction) -> None:
-    await interaction.response.send_message(HELP, ephemeral=True)
+    await respond(interaction, "help")
 
 
 class DiceClient(discord.Client):
