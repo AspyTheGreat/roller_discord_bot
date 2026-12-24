@@ -2,3 +2,5 @@
 !requirements.txt
 !worker.py
 !Dockerfile
+!assets/
+!assets/purpose.gif

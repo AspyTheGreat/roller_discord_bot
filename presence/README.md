@@ -1,15 +1,23 @@
 # NAT1 Dice presence trial
 
-**Vercel continues to handle slash commands.** This separate Python worker signs in to Discord's Gateway as the same bot, requests online status and sets its activity to **Playing The Dawn Cataclysm**. The worker has no command tree, no message handlers and no web server. Its online indicator reflects the Gateway connection. Check `/roll` separately to confirm that Vercel is responding.
+**Vercel continues to handle slash commands.** This Python worker signs in to Discord's Gateway as the same bot, sets its activity to **Playing The Dawn Cataclysm**, and listens for the direct-mention Easter egg below. Its online indicator reflects the Gateway connection. Check `/roll` separately to confirm that Vercel is responding.
 
 Keep your current Discord Interactions Endpoint URL, app installation and Vercel settings. There is no need to run `bot.py` or `register.py` for this trial.
+
+## The Purpose of nat1Dice
+
+In a server channel, directly mention the bot and ask `@nat1Dice What is your purpose?`. The worker replies with `To roll dice` and the bundled `assets/purpose.gif` in one message. If the GIF is missing, the worker logs a warning and replies with the text alone.
+
+Grant the bot **View Channel**, **Send Messages**, and **Attach Files** in channels where it should answer. For threads, grant **Send Messages in Threads**. [Discord permissions](https://docs.discord.com/developers/topics/permissions)
+
+The worker uses the `guilds` and `guild_messages` Gateway intents. Leave **Message Content Intent** and **Server Members Intent** off. Discord supplies message text when the app is directly mentioned. [Discord Gateway intents](https://docs.discord.com/developers/events/gateway#message-content-intent)
 
 ## Try it on Windows first
 
 1. Extract the ZIP into your dice repo. The new `presence` folder should be beside `app.py`. The ZIP contains only this folder.
 2. Double-click `presence\try-presence.cmd`. It sets up a Python environment inside the new folder and starts the worker. Use Python 3.12 or 3.14.
 3. The trial reads `DISCORD_TOKEN` from your current environment or your existing repo-root `.env`. If both are missing, type the same bot's token into the hidden prompt on your computer. The prompt does not save it. Never send a token in chat or commit it.
-4. Wait for **Presence connected as** and check the bot name. In Discord, open its profile and try `/roll dice:d1` and `/stats`. Expect 1 and six ability scores respectively. A single roll should produce one reply.
+4. Wait for **Presence connected as** and check the bot name. In Discord, open its profile, try `/roll dice:d1` and `/stats`, then directly mention the bot and ask `What is your purpose?`. Expect 1, six ability scores, and a separate reply with the GIF.
 5. Press Ctrl+C to stop the trial. The indicator may take a moment to update. Repeat `/roll dice:d1` to confirm Vercel still answers.
 
 If the original repo's virtual environment already has the local bot dependencies, you can skip the launcher and run this from the repo root in PowerShell.
@@ -61,7 +69,7 @@ git push -u origin presence-trial
 | Optional runtime variable | `PRESENCE_ACTIVITY` with the game title only. Default is `The Dawn Cataclysm`. Set an empty string for just the green dot. |
 
 3. Set the token under **runtime variables** for this service only. Keep it out of build arguments, the Dockerfile, Git and Vercel. The worker has the privileges of your existing bot. Only deploy a branch you trust.
-4. Create the service. Check the runtime logs for **Presence connected as**. Check the bot profile, then try a roll with your local terminal closed. The worker needs no public domain, ingress port, database or extra Discord intents.
+4. Create the service. Check the runtime logs for **Presence connected as**. With your local terminal closed, check the bot profile, try a slash command, and ask the purpose question. The `/presence` Docker build includes the GIF.
 5. For rollback, pause this Northflank service to scale it to zero. Your slash commands continue on Vercel. To end the experiment permanently, remove the service and its saved token.
 
 ## Troubleshooting
@@ -73,6 +81,6 @@ git push -u origin presence-trial
 
 ## Verification for Codex
 
-From the repo root, use an environment with `presence/requirements.txt` installed. Run `python -m unittest discover -s presence -v`. The six worker tests use synthetic credentials. Run the original application's suite separately using its local requirements. Preserve the current Vercel handler, command registration and endpoint. Never open real secrets to run the tests.
+From the repo root, use an environment with `presence/requirements.txt` installed. Run `python -m unittest discover -s presence -v`. The worker tests use synthetic credentials and mocked Discord messages. Run the original application's suite separately using its local requirements. Preserve the current Vercel handler, command registration and endpoint. Never open real secrets to run the tests.
 
 [Northflank service setup](https://northflank.com/docs/v1/application/getting-started/build-and-deploy-your-code) · [Runtime variables](https://northflank.com/docs/v1/application/run/inject-runtime-variables) · [Discord Gateway](https://docs.discord.com/developers/events/gateway) · [Discord interactions](https://docs.discord.com/developers/interactions/overview)

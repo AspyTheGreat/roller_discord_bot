@@ -54,6 +54,8 @@ The hosted code uses `requirements.txt`. Local tests and registration use `requi
 
 This delivery method serves slash commands without maintaining a Gateway presence. The app can appear offline in Discord's member list. Test a command to check availability.
 
+The optional Northflank worker supplies the online indicator and answers the direct-mention purpose question. [Presence worker setup](presence/README.md#the-purpose-of-nat1dice)
+
 ### Troubleshooting and rollback
 
 - **Discord cannot verify the URL**. Open the production root in a private browser window. A login page means Discord cannot access the URL. A 503 means a required setting is missing or malformed. Verify the Public Key came from the same app, check for typos, redeploy and save the URL again. Visiting `/api/discord` with a browser sends a GET and normally gives 405. Only signed POST requests are accepted there.

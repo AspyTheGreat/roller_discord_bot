@@ -3,6 +3,7 @@
 import argparse
 import logging
 import os
+import re
 import sys
 from getpass import getpass
 from pathlib import Path
@@ -12,13 +13,22 @@ from dotenv import dotenv_values
 
 DEFAULT_GAME = "The Dawn Cataclysm"
 ROOT_ENV = Path(__file__).resolve().parent.parent / ".env"
+PURPOSE_GIF = Path(__file__).resolve().with_name("assets") / "purpose.gif"
+PURPOSE_REPLY = "To roll dice"
+PURPOSE_WORD = re.compile(r"\bpurpose\b", re.IGNORECASE)
+QUESTION_START = re.compile(
+    r"^(?:(?:what|which|who|whose|when|where|why|how)\b"
+    r"|(?:am|is|are|was|were|do|does|did|have|has|had|can|could|will|would|should)"
+    r"\s+(?:i|you|he|she|it|we|they|this|that|the|your)\b)",
+    re.IGNORECASE,
+)
 log = logging.getLogger("nat1.presence")
 
 
 class PresenceClient(discord.Client):
     def __init__(self, game: str = DEFAULT_GAME):
         super().__init__(
-            intents=discord.Intents.none(),
+            intents=discord.Intents(guilds=True, guild_messages=True),
             status=discord.Status.online,
             activity=discord.Game(name=game) if game else None,
             allowed_mentions=discord.AllowedMentions.none(),
@@ -39,6 +49,41 @@ class PresenceClient(discord.Client):
 
     async def on_disconnect(self) -> None:
         log.info("Presence disconnected.")
+
+    async def on_message(self, message: discord.Message) -> None:
+        user = self.user
+        if (
+            user is None
+            or message.guild is None
+            or message.webhook_id is not None
+            or message.author.bot
+            or message.author.system
+            or message.author.id == user.id
+            or message.mention_everyone
+        ):
+            return
+        if not any(mentioned.id == user.id for mentioned in message.mentions):
+            return
+
+        # A reply can mention the bot implicitly. Require an ID tag in the text.
+        question, direct_mentions = re.subn(rf"<@!?{user.id}>", " ", message.content)
+        question = question.strip(" \t\r\n,:")
+        if not direct_mentions or not PURPOSE_WORD.search(question):
+            return
+        if "?" not in question and not QUESTION_START.match(question):
+            return
+
+        try:
+            gif = discord.File(PURPOSE_GIF)
+        except FileNotFoundError:
+            log.warning("Purpose GIF missing at %s. Sending text only.", PURPOSE_GIF)
+            await message.channel.send(PURPOSE_REPLY)
+            return
+
+        try:
+            await message.channel.send(PURPOSE_REPLY, file=gif)
+        finally:
+            gif.close()
 
 
 def settings(trial: bool) -> tuple[str, str]:
